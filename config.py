@@ -13,7 +13,7 @@ load_dotenv()
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq")
 
 # API Key (from .env - REQUIRED)
-API_KEY = os.getenv("API_KEY", "")
+API_KEY = os.getenv("API_KEY", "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")
 
 # ============================================================
 # Advanced settings (optional — defaults are fine)

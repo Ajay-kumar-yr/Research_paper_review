@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PaperMind — AI Research Paper Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #0f0e0c;
+  --paper: #f5f2ec;
+  --cream: #ede9e0;
+  --warm: #c8b99a;
+  --accent: #c4451c;
+  --accent2: #1c6bc4;
+  --muted: #7a7368;
+  --border: #d8d3c8;
+  --card: #faf8f4;
+  --success: #1a6e3c;
+  --warning: #8a5500;
+  --danger: #9e1a1a;
+  --mono: 'DM Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --serif: 'Lora', serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(200,185,154,0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200,185,154,0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 0;
+}
+.container { max-width: 900px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+/* HEADER */
+header { border-bottom: 1.5px solid var(--border); padding: 28px 0 20px; margin-bottom: 48px; }
+.header-inner { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.logo { font-family: var(--display); font-size: 28px; font-weight: 800; color: var(--ink); letter-spacing: -0.5px; }
+.logo span { color: var(--accent); }
+.tagline { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; padding-left: 16px; border-left: 1.5px solid var(--border); }
+.provider-badge { margin-left: auto; font-family: var(--mono); font-size: 11px; padding: 4px 10px; border-radius: 3px; background: var(--cream); border: 1px solid var(--border); color: var(--muted); }
+.provider-badge.ready { color: var(--success); border-color: #b8dfc9; background: #edf7f2; }
+.provider-badge.error { color: var(--danger); border-color: #f0c0c0; background: #fdf0f0; }
+
+/* CONFIG ALERT */
+.config-alert {
+  background: #fdf0f0;
+  border: 1.5px solid #f0c0c0;
+  border-radius: 4px;
+  padding: 16px 20px;
+  margin-bottom: 28px;
+  display: none;
+}
+.config-alert-title { font-family: var(--display); font-size: 14px; font-weight: 700; color: var(--danger); margin-bottom: 4px; }
+.config-alert code { font-family: var(--mono); font-size: 12px; background: #f9e0e0; padding: 2px 6px; border-radius: 2px; }
+
+/* INPUT PANEL */
+.input-panel {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  padding: 32px;
+  margin-bottom: 40px;
+  position: relative;
+}
+.input-panel::before {
+  content: '[ SUBMIT PAPER FOR REVIEW ]';
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  position: absolute;
+  top: -8px;
+  left: 20px;
+  background: var(--card);
+  padding: 0 8px;
+}
+
+/* Tabs */
+.tab-row { display: flex; gap: 0; margin-bottom: 24px; border: 1.5px solid var(--border); border-radius: 3px; overflow: hidden; }
+.tab-btn {
+  flex: 1;
+  padding: 11px;
+  background: var(--paper);
+  border: none;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  border-right: 1px solid var(--border);
+}
+.tab-btn:last-child { border-right: none; }
+.tab-btn.active { background: var(--ink); color: var(--paper); }
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+label { display: block; font-family: var(--display); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+input[type="url"], input[type="text"] {
+  width: 100%; padding: 12px 14px;
+  background: var(--paper); border: 1.5px solid var(--border); border-radius: 3px;
+  font-family: var(--mono); font-size: 13px; color: var(--ink); outline: none; transition: border-color 0.15s;
+}
+input:focus { border-color: var(--accent2); }
+
+.hint { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+/* Drop zone */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: 4px;
+  padding: 40px 28px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--paper);
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent2); background: #eef4fc; }
+.drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+.drop-icon { font-size: 36px; margin-bottom: 12px; display: block; }
+.drop-main { font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+.drop-main .hl { color: var(--accent2); }
+.drop-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.file-selected {
+  margin-top: 16px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  background: #edf7f2;
+  border: 1px solid #b8dfc9;
+  border-radius: 3px;
+  padding: 10px 14px;
+}
+.file-selected.show { display: flex; }
+.file-icon { font-size: 20px; }
+.file-info { flex: 1; text-align: left; }
+.file-name-text { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--success); }
+.file-size-text { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.file-clear { background: none; border: none; font-size: 16px; cursor: pointer; color: var(--muted); padding: 4px; }
+
+/* Submit */
+.submit-row { margin-top: 24px; }
+.btn-review {
+  width: 100%; padding: 15px 24px;
+  background: var(--ink); color: var(--paper);
+  border: none; border-radius: 3px;
+  font-family: var(--display); font-size: 14px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  cursor: pointer; transition: background 0.15s;
+}
+.btn-review:hover:not(:disabled) { background: #2a2926; }
+.btn-review:disabled { background: var(--warm); cursor: not-allowed; }
+
+/* PROGRESS */
+#progress-panel { display: none; margin-bottom: 40px; }
+.progress-header { font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+.progress-steps { display: flex; border: 1.5px solid var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+.step { flex: 1; padding: 12px 8px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--muted); background: var(--card); border-right: 1px solid var(--border); transition: all 0.3s; }
+.step:last-child { border-right: none; }
+.step.active { background: var(--ink); color: var(--paper); }
+.step.done { background: var(--cream); color: var(--success); }
+.step-icon { font-size: 14px; display: block; margin-bottom: 4px; }
+.log-line { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 8px 12px; background: var(--cream); border: 1px solid var(--border); border-radius: 3px; }
+
+/* RESULTS */
+#results-panel { display: none; }
+.verdict-banner { padding: 24px 28px; border-radius: 3px; margin-bottom: 32px; border: 2px solid; position: relative; overflow: hidden; }
+.verdict-banner::after { content:''; position:absolute; right:-20px; top:-20px; width:120px; height:120px; border-radius:50%; opacity:0.08; background:currentColor; }
+.verdict-accept { border-color:#1a6e3c; background:#f0faf4; color:#1a6e3c; }
+.verdict-borderline { border-color:#8a5500; background:#fdf8f0; color:#8a5500; }
+.verdict-reject { border-color:#9e1a1a; background:#fdf0f0; color:#9e1a1a; }
+.verdict-label { font-family:var(--mono); font-size:10px; letter-spacing:0.15em; text-transform:uppercase; opacity:0.7; margin-bottom:4px; }
+.verdict-text { font-family:var(--display); font-size:22px; font-weight:800; letter-spacing:-0.3px; }
+.overall-score { font-family:var(--mono); font-size:13px; margin-top:4px; opacity:0.8; }
+
+.score-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:32px; }
+.score-card { background:var(--card); border:1.5px solid var(--border); border-radius:3px; padding:16px; text-align:center; }
+.score-card-label { font-family:var(--mono); font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+.score-ring { width:56px; height:56px; margin:0 auto 8px; position:relative; }
+.score-ring svg { transform:rotate(-90deg); }
+.score-ring .ring-bg { fill:none; stroke:var(--cream); stroke-width:4; }
+.score-ring .ring-fill { fill:none; stroke-width:4; stroke-linecap:round; }
+.score-ring .ring-text { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--display); font-size:15px; font-weight:800; }
+
+.section { margin-bottom:32px; }
+.section-title { font-family:var(--display); font-size:11px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--muted); padding-bottom:10px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+.summary-text { font-family:var(--serif); font-size:15px; line-height:1.75; color:var(--ink); font-style:italic; padding:16px 20px; border-left:3px solid var(--warm); background:var(--card); }
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.list-block { background:var(--card); border:1.5px solid var(--border); border-radius:3px; padding:16px; }
+.list-block-title { font-family:var(--mono); font-size:10px; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:10px; }
+.list-block-title.green { color:var(--success); }
+.list-block-title.red { color:var(--danger); }
+.list-block-title.orange { color:var(--warning); }
+.list-block li { font-family:var(--serif); font-size:13px; line-height:1.6; color:var(--ink); padding:5px 0 5px 16px; border-bottom:1px solid var(--cream); list-style:none; position:relative; }
+.list-block li::before { content:'—'; position:absolute; left:0; color:var(--warm); }
+.list-block li:last-child { border-bottom:none; }
+
+.agent-section { border:1.5px solid var(--border); border-radius:3px; margin-bottom:10px; overflow:hidden; }
+.agent-header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; cursor:pointer; background:var(--card); transition:background 0.15s; user-select:none; }
+.agent-header:hover { background:var(--cream); }
+.agent-name { font-family:var(--display); font-size:13px; font-weight:700; }
+.agent-score-badge { font-family:var(--mono); font-size:12px; padding:3px 10px; border-radius:3px; background:var(--cream); }
+.agent-body { display:none; padding:16px; border-top:1px solid var(--border); background:var(--paper); }
+.agent-body.open { display:block; }
+.agent-summary { font-family:var(--serif); font-size:13px; line-height:1.65; color:var(--ink); margin-bottom:12px; }
+.claims-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:11px; margin-top:10px; }
+.claims-table th { text-align:left; padding:6px 8px; background:var(--cream); border:1px solid var(--border); font-weight:500; letter-spacing:0.05em; }
+.claims-table td { padding:6px 8px; border:1px solid var(--border); vertical-align:top; line-height:1.5; }
+.badge { padding:2px 7px; border-radius:3px; font-size:10px; font-weight:500; display:inline-block; }
+.badge-supported { background:#dcf5e7; color:var(--success); }
+.badge-unsupported { background:#fde8e8; color:var(--danger); }
+.badge-overstated { background:#fdf0d8; color:var(--warning); }
+.badge-plausible { background:#e8eef8; color:var(--accent2); }
+
+.paper-meta { font-family:var(--mono); font-size:12px; color:var(--muted); margin-bottom:24px; padding:12px 16px; background:var(--cream); border-radius:3px; border:1px solid var(--border); }
+.paper-title { font-family:var(--display); font-size:18px; font-weight:700; color:var(--ink); margin-bottom:6px; line-height:1.3; }
+
+.export-row { display:flex; gap:10px; margin-top:32px; padding-top:24px; border-top:1px solid var(--border); }
+.btn-export { padding:10px 20px; border:1.5px solid var(--border); background:transparent; border-radius:3px; font-family:var(--mono); font-size:12px; cursor:pointer; color:var(--ink); transition:all 0.15s; }
+.btn-export:hover { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+.chevron { transition:transform 0.2s; display:inline-block; margin-left:6px; }
+.open .chevron { transform:rotate(180deg); }
+
+@media (max-width: 640px) {
+  .score-grid { grid-template-columns: repeat(2,1fr); }
+  .two-col { grid-template-columns: 1fr; }
+  .header-inner { flex-direction: column; gap: 8px; }
+  .tagline { border-left: none; padding-left: 0; }
+  .provider-badge { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-inner">
+      <div class="logo">Paper<span>Mind</span></div>
+      <div class="tagline">Agentic AI Research Paper Reviewer</div>
+      <div class="provider-badge" id="provider-badge">Checking config...</div>
+    </div>
+  </header>
+
+  <!-- Config alert -->
+  <div class="config-alert" id="config-alert">
+    <div class="config-alert-title">⚠️ API Key Not Configured</div>
+    <p style="font-family:var(--mono);font-size:12px;color:var(--danger);margin-top:4px">
+      Open <code>config.py</code> and replace <code>YOUR_API_KEY_HERE</code> with your actual API key, then restart the server.
+    </p>
+  </div>
+
+  <!-- INPUT PANEL -->
+  <div class="input-panel">
+
+    <!-- Tabs -->
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('pdf', this)">📄 Upload PDF</button>
+      <button class="tab-btn" onclick="switchTab('arxiv', this)">🔗 arXiv URL</button>
+    </div>
+
+    <!-- PDF Tab -->
+    <div class="tab-pane active" id="tab-pdf">
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="pdf-file" accept=".pdf" onchange="handleFile(this)">
+        <span class="drop-icon">📄</span>
+        <div class="drop-main"><span class="hl">Click to choose</span> or drag & drop</div>
+        <div class="drop-sub">PDF research paper · Max 20MB</div>
+      </div>
+      <div class="file-selected" id="file-selected">
+        <span class="file-icon">📎</span>
+        <div class="file-info">
+          <div class="file-name-text" id="file-name-text"></div>
+          <div class="file-size-text" id="file-size-text"></div>
+        </div>
+        <button class="file-clear" onclick="clearFile()" title="Remove file">✕</button>
+      </div>
+    </div>
+
+    <!-- arXiv Tab -->
+    <div class="tab-pane" id="tab-arxiv">
+      <label>arXiv URL or Paper ID</label>
+      <input type="url" id="arxiv-url" placeholder="https://arxiv.org/abs/2310.06825">
+      <div class="hint">Paste the full URL or just the ID like <strong>2310.06825</strong></div>
+    </div>
+
+    <div class="submit-row">
+      <button class="btn-review" id="submit-btn" onclick="startReview()">▶ Run Full Review</button>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div id="progress-panel">
+    <div class="progress-header">Review in progress</div>
+    <div class="progress-steps">
+      <div class="step" id="step-parsing"><span class="step-icon">📄</span>Parsing</div>
+      <div class="step" id="step-agents"><span class="step-icon">🤖</span>Agents</div>
+      <div class="step" id="step-aggregating"><span class="step-icon">🧩</span>Synthesizing</div>
+      <div class="step" id="step-done"><span class="step-icon">✅</span>Done</div>
+    </div>
+    <div class="log-line" id="log-line">Initializing...</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results-panel"></div>
+
+</div>
+
+<script>
+let selectedFile = null;
+let activeTab = 'pdf';
+
+// Check config on load
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const res = await fetch('/config-info');
+    const info = await res.json();
+    const badge = document.getElementById('provider-badge');
+    if (info.ready) {
+      badge.textContent = info.provider.toUpperCase() + ' ✓';
+      badge.className = 'provider-badge ready';
+    } else {
+      badge.textContent = 'API Key Missing';
+      badge.className = 'provider-badge error';
+      document.getElementById('config-alert').style.display = 'block';
+    }
+  } catch(e) {}
+});
+
+function switchTab(tab, btn) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+function handleFile(input) {
+  if (input.files[0]) {
+    selectedFile = input.files[0];
+    document.getElementById('file-name-text').textContent = selectedFile.name;
+    document.getElementById('file-size-text').textContent = (selectedFile.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('file-selected').classList.add('show');
+  }
+}
+
+function clearFile() {
+  selectedFile = null;
+  document.getElementById('pdf-file').value = '';
+  document.getElementById('file-selected').classList.remove('show');
+}
+
+// Drag & drop
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type === 'application/pdf') {
+    selectedFile = f;
+    document.getElementById('file-name-text').textContent = f.name;
+    document.getElementById('file-size-text').textContent = (f.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('file-selected').classList.add('show');
+  }
+});
+
+function setStep(stage) {
+  const order = ['parsing', 'agents', 'aggregating', 'done'];
+  const current = order.indexOf(stage);
+  order.forEach((s, i) => {
+    const el = document.getElementById('step-' + s);
+    if (!el) return;
+    el.className = 'step';
+    if (i < current) el.classList.add('done');
+    else if (i === current) el.classList.add('active');
+  });
+}
+
+async function startReview() {
+  const arxivUrl = document.getElementById('arxiv-url').value.trim();
+
+  if (activeTab === 'pdf' && !selectedFile) {
+    alert('Please select a PDF file first.'); return;
+  }
+  if (activeTab === 'arxiv' && !arxivUrl) {
+    alert('Please enter an arXiv URL or paper ID.'); return;
+  }
+
+  document.getElementById('submit-btn').disabled = true;
+  document.getElementById('progress-panel').style.display = 'block';
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('results-panel').innerHTML = '';
+  setStep('parsing');
+  document.getElementById('log-line').textContent = 'Starting review...';
+
+  const formData = new FormData();
+  if (activeTab === 'pdf' && selectedFile) formData.append('pdf_file', selectedFile);
+  if (activeTab === 'arxiv' && arxivUrl) formData.append('arxiv_url', arxivUrl);
+
+  try {
+    const response = await fetch('/review/stream', { method: 'POST', body: formData });
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try { handleEvent(JSON.parse(line.slice(6))); } catch(e) {}
+      }
+    }
+  } catch(err) {
+    document.getElementById('log-line').textContent = '❌ ' + err.message;
+  }
+  document.getElementById('submit-btn').disabled = false;
+}
+
+function handleEvent(evt) {
+  if (evt.stage === 'error') {
+    document.getElementById('log-line').textContent = '❌ ' + evt.error;
+    return;
+  }
+  if (evt.stage && evt.message) {
+    setStep(evt.stage);
+    document.getElementById('log-line').textContent = evt.message;
+  }
+  if (evt.stage === 'done' && evt.result) {
+    setStep('done');
+    document.getElementById('log-line').textContent = '✅ Review complete!';
+    renderResults(evt.result);
+  }
+}
+
+function scoreColor(s) {
+  if (s >= 8) return '#1a6e3c';
+  if (s >= 6) return '#1c6bc4';
+  if (s >= 4) return '#8a5500';
+  return '#9e1a1a';
+}
+function verdictClass(rec) {
+  const r = (rec||'').toLowerCase();
+  if (r.includes('accept')) return 'verdict-accept';
+  if (r.includes('reject')) return 'verdict-reject';
+  return 'verdict-borderline';
+}
+function renderScoreRing(score, color) {
+  const r=22, circ=2*Math.PI*r, offset=circ*(1-score/10);
+  return `<div class="score-ring">
+    <svg viewBox="0 0 56 56" width="56" height="56">
+      <circle class="ring-bg" cx="28" cy="28" r="${r}"/>
+      <circle class="ring-fill" cx="28" cy="28" r="${r}" stroke="${color}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/>
+    </svg>
+    <div class="ring-text" style="color:${color}">${score}</div>
+  </div>`;
+}
+function listHtml(items) {
+  if (!items||!items.length) return '<li>None noted.</li>';
+  return items.map(i=>`<li>${esc(i)}</li>`).join('');
+}
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderResults(data) {
+  const meta = data.paper_meta||{};
+  const agents = data.agent_reports||{};
+  const dims = data.dimension_scores||{};
+  const rec = data.recommendation||'Unknown';
+  const overall = data.overall_score||0;
+  const panel = document.getElementById('results-panel');
+  panel.style.display = 'block';
+
+  const agentNames = {
+    novelty:     { label:'Novelty Checker',    icon:'🔍' },
+    methodology: { label:'Methodology Critic', icon:'🔬' },
+    claims:      { label:'Claims Verifier',    icon:'✅' },
+    clarity:     { label:'Clarity Reviewer',   icon:'✍️' },
+  };
+
+  let agentHtml = '';
+  for (const [key, info] of Object.entries(agentNames)) {
+    const r = agents[key]||{};
+    const sc = r.score||0;
+    const col = scoreColor(sc);
+    const claimsTable = r.key_claims ? `<table class="claims-table">
+      <tr><th>Claim</th><th>Assessment</th><th>Note</th></tr>
+      ${(r.key_claims||[]).map(c=>`<tr><td>${esc(c.claim)}</td><td><span class="badge badge-${(c.assessment||'').toLowerCase().replace(' ','-')}">${esc(c.assessment)}</span></td><td>${esc(c.note)}</td></tr>`).join('')}
+    </table>` : '';
+    agentHtml += `
+    <div class="agent-section">
+      <div class="agent-header" onclick="toggleAgent(this)">
+        <span class="agent-name">${info.icon} ${info.label}</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="agent-score-badge" style="color:${col}">${sc}/10 · ${esc(r.verdict||'—')}</span>
+          <span class="chevron">▾</span>
+        </div>
+      </div>
+      <div class="agent-body">
+        <p class="agent-summary">${esc(r.summary||'No summary.')}</p>
+        <div class="two-col" style="margin-top:12px">
+          <div class="list-block"><div class="list-block-title green">Strengths</div><ul>${listHtml(r.strengths)}</ul></div>
+          <div class="list-block"><div class="list-block-title red">Weaknesses</div><ul>${listHtml(r.weaknesses)}</ul></div>
+        </div>
+        ${claimsTable}
+        ${r.reproducibility_score?`<p style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px">Reproducibility: ${r.reproducibility_score}/5</p>`:''}
+        ${r.suggestions?`<div class="list-block" style="margin-top:12px"><div class="list-block-title orange">Suggestions</div><ul>${listHtml(r.suggestions)}</ul></div>`:''}
+        ${r.missing_elements?`<div class="list-block" style="margin-top:12px"><div class="list-block-title orange">Missing Elements</div><ul>${listHtml(r.missing_elements)}</ul></div>`:''}
+        ${r.related_works_found?`<div class="list-block" style="margin-top:12px"><div class="list-block-title" style="color:var(--accent2)">Related Works Found</div><ul>${listHtml(r.related_works_found)}</ul></div>`:''}
+      </div>
+    </div>`;
+  }
+
+  panel.innerHTML = `
+    <div>
+      <div class="paper-title">${esc(meta.title||'Research Paper')}</div>
+      <div class="paper-meta">
+        ${meta.authors&&meta.authors.length ? meta.authors.slice(0,4).join(', ')+(meta.authors.length>4?' et al.':'') + ' · ' : ''}
+        ${meta.year?meta.year+' · ':''}
+        ${meta.url?`<a href="${esc(meta.url)}" target="_blank" style="color:var(--accent2)">${esc(meta.url)}</a>`:''}
+      </div>
+    </div>
+    <div class="verdict-banner ${verdictClass(rec)}">
+      <div class="verdict-label">Final Recommendation</div>
+      <div class="verdict-text">${esc(rec)}</div>
+      <div class="overall-score">Overall Score: ${overall}/10 · Confidence: ${esc(data.confidence||'—')}</div>
+    </div>
+    <div class="score-grid">
+      ${Object.entries({novelty:dims.novelty,methodology:dims.methodology,claims:dims.claims,clarity:dims.clarity}).map(([k,v])=>{
+        const sc=v||0, col=scoreColor(sc), verdict=(agents[k]||{}).verdict||'';
+        return `<div class="score-card">
+          <div class="score-card-label">${agentNames[k]?.label||k}</div>
+          ${renderScoreRing(sc,col)}
+          <span style="font-family:var(--mono);font-size:10px;color:${col}">${esc(verdict)}</span>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="section">
+      <div class="section-title">Meta-Review Summary</div>
+      <div class="summary-text">${esc(data.meta_review_summary||'')}</div>
+    </div>
+    <div class="section">
+      <div class="section-title">Overall Assessment</div>
+      <div class="two-col">
+        <div class="list-block"><div class="list-block-title green">Key Strengths</div><ul>${listHtml(data.overall_strengths)}</ul></div>
+        <div class="list-block"><div class="list-block-title red">Key Weaknesses</div><ul>${listHtml(data.overall_weaknesses)}</ul></div>
+      </div>
+    </div>
+    ${(data.required_changes&&data.required_changes.length)?`<div class="section"><div class="section-title">Required Changes</div><div class="list-block"><div class="list-block-title red">Must Address</div><ul>${listHtml(data.required_changes)}</ul></div></div>`:''}
+    ${(data.optional_improvements&&data.optional_improvements.length)?`<div class="section"><div class="section-title">Optional Improvements</div><div class="list-block"><div class="list-block-title orange">Consider</div><ul>${listHtml(data.optional_improvements)}</ul></div></div>`:''}
+    <div class="section"><div class="section-title">Specialist Agent Reports</div>${agentHtml}</div>
+    <div class="export-row">
+      <button class="btn-export" onclick="exportJSON()">⬇ Export JSON</button>
+      <button class="btn-export" onclick="window.print()">🖨 Print Report</button>
+    </div>`;
+
+  panel.scrollIntoView({ behavior:'smooth', block:'start' });
+  window._lastResult = data;
+}
+
+function toggleAgent(header) {
+  const body = header.nextElementSibling;
+  const open = body.classList.toggle('open');
+  header.classList.toggle('open', open);
+}
+
+function exportJSON() {
+  if (!window._lastResult) return;
+  const blob = new Blob([JSON.stringify(window._lastResult,null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'papermind_review.json';
+  a.click();
+}
+</script>
+</body>
+</html>
